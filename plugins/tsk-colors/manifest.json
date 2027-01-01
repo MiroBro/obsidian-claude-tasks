@@ -1,0 +1,9 @@
+{
+  "id": "tsk-colors",
+  "name": "Task colors",
+  "version": "1.0.0",
+  "minAppVersion": "1.0.0",
+  "description": "Tints tabs and sidebar folders of task notes with the task's colour (the `color:` in its Summary.md, the same colour as its Tabby tab).",
+  "author": "Miro",
+  "isDesktopOnly": false
+}

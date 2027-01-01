@@ -1,0 +1,760 @@
+/**
+ * Copyright (c) 2014 The xterm.js authors. All rights reserved.
+ * Copyright (c) 2012-2013, Christopher Jeffrey (MIT License)
+ * https://github.com/chjj/term.js
+ * @license MIT
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ *
+ * Originally forked from (with the author's permission):
+ *   Fabrice Bellard's javascript vt100 for jslinux:
+ *   http://bellard.org/jslinux/
+ *   Copyright (c) 2011 Fabrice Bellard
+ *   The original design remains. The terminal itself
+ *   has been extended to include xterm CSI codes, among
+ *   other features.
+ */
+
+/**
+ *  Default styles for xterm.js
+ */
+
+.xterm {
+    cursor: text;
+    position: relative;
+    user-select: none;
+    -ms-user-select: none;
+    -webkit-user-select: none;
+}
+
+.xterm.focus,
+.xterm:focus {
+    outline: none;
+}
+
+.xterm .xterm-helpers {
+    position: absolute;
+    top: 0;
+    /**
+     * The z-index of the helpers must be higher than the canvases in order for
+     * IMEs to appear on top.
+     */
+    z-index: 5;
+}
+
+.xterm .xterm-helper-textarea {
+    padding: 0;
+    border: 0;
+    margin: 0;
+    /* Move textarea out of the screen to the far left, so that the cursor is not visible */
+    position: absolute;
+    opacity: 0;
+    left: -9999em;
+    top: 0;
+    width: 0;
+    height: 0;
+    z-index: -5;
+    /** Prevent wrapping so the IME appears against the textarea at the correct position */
+    white-space: nowrap;
+    overflow: hidden;
+    resize: none;
+}
+
+.xterm .composition-view {
+    /* TODO: Composition position got messed up somewhere */
+    background: #000;
+    color: #FFF;
+    display: none;
+    position: absolute;
+    white-space: nowrap;
+    z-index: 1;
+}
+
+.xterm .composition-view.active {
+    display: block;
+}
+
+.xterm .xterm-viewport {
+    /* On OS X this is required in order for the scroll bar to appear fully opaque */
+    background-color: #000;
+    overflow-y: scroll;
+    cursor: default;
+    position: absolute;
+    right: 0;
+    left: 0;
+    top: 0;
+    bottom: 0;
+}
+
+.xterm .xterm-screen {
+    position: relative;
+}
+
+.xterm .xterm-screen canvas {
+    position: absolute;
+    left: 0;
+    top: 0;
+}
+
+.xterm .xterm-scroll-area {
+    visibility: hidden;
+}
+
+.xterm-char-measure-element {
+    display: inline-block;
+    visibility: hidden;
+    position: absolute;
+    top: 0;
+    left: -9999em;
+    line-height: normal;
+}
+
+.xterm.enable-mouse-events {
+    /* When mouse events are enabled (eg. tmux), revert to the standard pointer cursor */
+    cursor: default;
+}
+
+.xterm.xterm-cursor-pointer,
+.xterm .xterm-cursor-pointer {
+    cursor: pointer;
+}
+
+.xterm.column-select.focus {
+    /* Column selection mode */
+    cursor: crosshair;
+}
+
+.xterm .xterm-accessibility:not(.debug),
+.xterm .xterm-message {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    z-index: 10;
+    color: transparent;
+    pointer-events: none;
+}
+
+.xterm .xterm-accessibility-tree:not(.debug) *::selection {
+  color: transparent;
+}
+
+.xterm .xterm-accessibility-tree {
+  user-select: text;
+  white-space: pre;
+}
+
+.xterm .live-region {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}
+
+.xterm-dim {
+    /* Dim should not apply to background, so the opacity of the foreground color is applied
+     * explicitly in the generated class and reset to 1 here */
+    opacity: 1 !important;
+}
+
+.xterm-underline-1 { text-decoration: underline; }
+.xterm-underline-2 { text-decoration: double underline; }
+.xterm-underline-3 { text-decoration: wavy underline; }
+.xterm-underline-4 { text-decoration: dotted underline; }
+.xterm-underline-5 { text-decoration: dashed underline; }
+
+.xterm-overline {
+    text-decoration: overline;
+}
+
+.xterm-overline.xterm-underline-1 { text-decoration: overline underline; }
+.xterm-overline.xterm-underline-2 { text-decoration: overline double underline; }
+.xterm-overline.xterm-underline-3 { text-decoration: overline wavy underline; }
+.xterm-overline.xterm-underline-4 { text-decoration: overline dotted underline; }
+.xterm-overline.xterm-underline-5 { text-decoration: overline dashed underline; }
+
+.xterm-strikethrough {
+    text-decoration: line-through;
+}
+
+.xterm-screen .xterm-decoration-container .xterm-decoration {
+	z-index: 6;
+	position: absolute;
+}
+
+.xterm-screen .xterm-decoration-container .xterm-decoration.xterm-decoration-top-layer {
+	z-index: 7;
+}
+
+.xterm-decoration-overview-ruler {
+    z-index: 8;
+    position: absolute;
+    top: 0;
+    right: 0;
+    pointer-events: none;
+}
+
+.xterm-decoration-top {
+    z-index: 2;
+    position: relative;
+}
+
+/* ---------- tsk ---------- */
+.tsk-term-view.view-content { position: relative; padding: 0; overflow: hidden; background: var(--background-primary); }
+.tsk-term-host { position: absolute; inset: 4px 4px 4px 8px; }
+.tsk-term-host .xterm { height: 100%; }
+.tsk-term-host .xterm-viewport { background-color: transparent !important; }
+
+.tsk-tasks.view-content { padding: 0; }
+.tsk-bar { display: flex; align-items: center; gap: 2px; padding: 8px 8px 4px 12px; }
+.tsk-bar-title { flex: 1; font-weight: var(--font-semibold); color: var(--text-muted); font-size: var(--font-ui-small); text-transform: uppercase; letter-spacing: .05em; }
+.tsk-list { padding: 0 6px 12px; }
+.tsk-sep { height: 1px; background: var(--background-modifier-border); margin: 6px 6px; }
+.tsk-empty { color: var(--text-faint); font-size: var(--font-ui-small); padding: 8px; }
+.tsk-row { display: flex; align-items: flex-start; gap: 6px; padding: 6px 8px; border-radius: var(--radius-s); cursor: pointer;
+  box-shadow: inset 3px 0 0 var(--tsk-color, transparent); }
+.tsk-row:hover { background: var(--background-modifier-hover); }
+.tsk-row.is-current { background: color-mix(in srgb, var(--tsk-color, var(--interactive-accent)) 22%, transparent); }
+.tsk-row.is-done { opacity: .75; }
+.tsk-icon { line-height: 1.4; }
+.tsk-text { flex: 1; min-width: 0; }
+.tsk-label { font-weight: var(--font-semibold); font-size: var(--font-ui-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tsk-sub { color: var(--text-muted); font-size: var(--font-ui-smaller); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tsk-detail { color: var(--text-faint); font-size: var(--font-ui-smaller); }
+.tsk-state { font-size: 10px; line-height: 1.8; }
+.tsk-state.is-running { color: var(--text-faint); }
+.tsk-state.is-waiting { color: var(--tsk-color, var(--text-accent)); animation: tsk-pulse 1.6s ease-in-out infinite; }
+@keyframes tsk-pulse { 50% { opacity: .35; } }
+
+.tsk-chevron { width: 14px; flex: none; color: var(--text-faint); line-height: 1.4; display: flex; align-items: center; padding-top: 2px; }
+.tsk-chevron svg { width: 14px; height: 14px; }
+.tsk-chevron:hover { color: var(--text-normal); }
+.tsk-children { margin: 0 0 6px 22px; padding-left: 8px; border-left: 2px solid color-mix(in srgb, var(--tsk-color, var(--background-modifier-border)) 55%, transparent); }
+.tsk-child { display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: var(--radius-s); cursor: pointer;
+  font-size: var(--font-ui-small); color: var(--text-muted); }
+.tsk-child:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
+.tsk-child.is-active { background: color-mix(in srgb, var(--tsk-color, var(--interactive-accent)) 30%, transparent); color: var(--text-normal); font-weight: var(--font-semibold); }
+.tsk-child.is-missing { font-style: italic; opacity: .7; }
+.tsk-child-icon { display: flex; } .tsk-child-icon svg { width: 14px; height: 14px; }
+.tsk-child-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tsk-add { color: var(--text-faint); }
+.tsk-subsep { height: 1px; margin: 3px 8px; background: var(--background-modifier-border); }
+
+/* "Done" group of finished tasks */
+.tsk-group { align-items: center; color: var(--text-muted); }
+.tsk-group-icon { display: flex; } .tsk-group-icon svg { width: 14px; height: 14px; }
+.tsk-group-label { flex: 1; }
+.tsk-group-count { font-size: var(--font-ui-smaller); color: var(--text-faint); padding-right: 2px; }
+.tsk-done-list { margin-left: 10px; }
+.tsk-tree { margin-left: 12px; padding-left: 6px; border-left: 1px solid var(--background-modifier-border); }
+
+/* Reader: a Claude conversation as formatted text, with threads docked under lines.
+   Colours come from the Obsidian theme (light and dark) and the task's colour (--tsk-color). */
+.tsk-reader-view.view-content { padding: 0; display: flex; flex-direction: column; overflow: hidden;
+  font-family: var(--font-text); font-size: var(--font-text-size); background: var(--background-primary);
+  --tsk-accent: var(--tsk-color, var(--interactive-accent)); }
+.tsk-reader-view.is-mono { font-family: var(--tsk-reader-font); font-size: var(--tsk-reader-size); }
+.tsk-reader-main { flex: 1; min-height: 0; display: flex; position: relative; }
+/* The rail: your messages, numbered, down the right side; grows upwards from the bottom */
+.tsk-reader-rail { flex: none; width: 24px; overflow-y: auto; padding: 10px 0 30px 1px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  border-left: 1px solid var(--background-modifier-border); scrollbar-width: none; }
+.tsk-reader-rail:empty { display: none; }
+.tsk-rail-num:first-child { margin-top: auto; }
+.tsk-rail-num { flex: none; min-width: 18px; padding: 0 2px; font-size: 11px; text-align: center; border-radius: 4px; cursor: pointer;
+  font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.tsk-rail-num:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
+.tsk-rail-num.is-current { background: color-mix(in srgb, var(--tsk-accent) 30%, transparent); color: var(--text-normal); font-weight: var(--font-bold); }
+.tsk-msg-num { color: var(--text-faint); }
+.tsk-msg-user.is-flash { animation: tsk-flash 1.2s ease-out; border-radius: 6px; }
+@keyframes tsk-flash { from { background: color-mix(in srgb, var(--tsk-accent) 30%, transparent); } to { background: transparent; } }
+/* The text's scroll bar is hidden; a thumb on the rail's right edge replaces it (drag it to scroll) */
+.tsk-reader-scroll { scrollbar-width: none; }
+.tsk-reader-scroll::-webkit-scrollbar, .tsk-reader-rail::-webkit-scrollbar { display: none; }
+.tsk-reader-thumb { position: absolute; right: 1px; width: 4px; border-radius: 2px; cursor: grab; z-index: 2;
+  background: var(--scrollbar-thumb-bg, var(--background-modifier-border-hover)); transition: width .1s; }
+.tsk-reader-thumb:hover, .tsk-reader-thumb.is-dragging { width: 6px; background: var(--scrollbar-active-thumb-bg, var(--text-faint)); }
+.tsk-reader-thumb.is-dragging { cursor: grabbing; }
+.tsk-reader-thumb.is-hidden { display: none; }
+/* "#" at the foot of the rail: hides the rail (the text's own scroll bar comes back) */
+.tsk-rail-toggle { position: absolute; right: 2px; bottom: 4px; width: 20px; height: 20px; padding: 0; z-index: 3;
+  display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: var(--font-bold); color: var(--text-muted);
+  background: var(--background-primary); }
+.tsk-rail-toggle.is-off { color: var(--text-faint); opacity: .6; }
+/* Hidden: the rail collapses so the text gets its width; the scroll thumb stays on the right edge
+   and "#" floats in the same corner, over the text's right padding */
+.is-rail-hidden .tsk-reader-rail { display: none; }
+.tsk-reader-scroll { flex: 1; overflow-y: auto; padding: 16px 20px 28px; user-select: text; -webkit-user-select: text; }
+.tsk-reader-feed { display: flex; flex-direction: column; gap: 6px; max-width: 900px; margin: 0 auto; }
+.tsk-reader-empty, .tsk-reader-earlier { color: var(--text-faint); padding: 8px 0; max-width: 900px; margin: 0 auto; }
+.tsk-reader-earlier { cursor: pointer; text-align: center; }
+.tsk-reader-earlier:hover { color: var(--text-normal); }
+
+/* messages */
+.tsk-msg { display: flex; gap: 10px; align-items: flex-start; line-height: 1.6; }
+.tsk-msg-mark { flex: none; width: 1.2em; text-align: center; color: var(--text-faint); }
+.tsk-msg-assistant > .tsk-msg-mark { color: var(--tsk-accent); }
+/* Claude's ⏺ folds its answer to the first line */
+.tsk-msg-mark.is-toggle { cursor: pointer; border-radius: 4px; }
+.tsk-msg-mark.is-toggle:hover { background: var(--background-modifier-hover); }
+.tsk-msg.is-folded > .tsk-msg-mark { opacity: .55; }
+.tsk-msg.is-folded > .tsk-msg-body { max-height: 1.6em; overflow: hidden; opacity: .6;
+  -webkit-mask-image: linear-gradient(to right, #000 75%, transparent); mask-image: linear-gradient(to right, #000 75%, transparent); }
+.tsk-msg.is-folded > .tsk-msg-body > :first-child { margin-top: 0; }
+.tsk-msg-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* your turns: a clearly separate card, with a rule above it marking where each new turn starts */
+.tsk-msg-user { position: relative; margin: 34px 0 12px; padding: 10px 14px; border-radius: var(--radius-m);
+  background: color-mix(in srgb, var(--tsk-accent) 30%, var(--background-secondary));
+  border: 1px solid color-mix(in srgb, var(--tsk-accent) 45%, transparent); border-left: 5px solid var(--tsk-accent); }
+.tsk-msg-user::before { content: ""; position: absolute; left: 0; right: 0; top: -18px;
+  border-top: 1px solid var(--background-modifier-border); }
+.tsk-reader-feed > .tsk-msg-user:first-child { margin-top: 8px; }
+.tsk-reader-feed > .tsk-msg-user:first-child::before { display: none; }
+.tsk-msg-user > .tsk-msg-mark { color: var(--tsk-accent); font-weight: var(--font-bold); font-size: 1.2em; line-height: 1.4; }
+.tsk-msg-who { font-size: var(--font-ui-smaller); font-weight: var(--font-bold); text-transform: uppercase;
+  letter-spacing: .06em; color: var(--tsk-accent); margin-bottom: 2px; }
+.tsk-msg-user .tsk-msg-text { white-space: pre-wrap; color: var(--text-normal); font-weight: var(--font-medium); }
+/* What a slash command (/context, /mcp…) printed */
+.tsk-msg-output > .tsk-msg-mark { color: var(--text-faint); }
+.tsk-cmd-output { margin: 0; padding: 6px 10px; max-height: 32em; overflow: auto; white-space: pre; font-family: var(--font-monospace); font-size: .9em;
+  line-height: 1.35; border-radius: var(--radius-s); background: var(--code-background, var(--background-secondary)); color: var(--text-normal); }
+.tsk-cmd-output.is-error { color: var(--text-error); }
+.tsk-anchored { box-shadow: inset 2px 0 0 var(--tsk-accent); padding-left: 6px; }
+
+/* tool calls: one line each, a coloured chip per kind of tool */
+.tsk-msg-tool { font-size: .85em; line-height: 1.5; }
+.tsk-tool-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tsk-tool-line.is-clickable { cursor: pointer; border-radius: 4px; }
+.tsk-tool-line.is-clickable:hover { background: var(--background-modifier-hover); }
+.tsk-msg-tool.is-open .tsk-tool-line { white-space: normal; }
+/* A tool call opened up: what Claude sent it and what came back */
+.tsk-tool-detail { margin: 4px 0 8px; padding: 6px 10px; border-left: 2px solid var(--background-modifier-border); }
+.tsk-tool-detail-label { font-size: var(--font-ui-smaller); color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; margin-top: 4px; }
+.tsk-tool-detail-pre { margin: 2px 0 6px; padding: 6px 10px; max-height: 24em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+  font-family: var(--font-monospace); font-size: .95em; line-height: 1.45; border-radius: var(--radius-s);
+  background: var(--code-background, var(--background-secondary)); color: var(--text-normal); }
+.tsk-tool-detail-pre.is-error { color: var(--text-error); }
+.tsk-diff-del { display: block; color: var(--color-red); background: color-mix(in srgb, var(--color-red) 10%, transparent); }
+.tsk-diff-add { display: block; color: var(--color-green); background: color-mix(in srgb, var(--color-green) 10%, transparent); }
+.tsk-diff-gap { display: block; color: var(--text-faint); }
+.tsk-tool-name { --tk: var(--text-muted); font-family: var(--font-monospace); font-size: .92em; padding: 0 6px; margin-right: 6px;
+  border-radius: 4px; color: var(--tk); background: color-mix(in srgb, var(--tk) 14%, transparent); }
+.tsk-tool-name.is-run { --tk: var(--color-green); }
+.tsk-tool-name.is-read { --tk: var(--color-blue); }
+.tsk-tool-name.is-edit { --tk: var(--color-orange); }
+.tsk-tool-name.is-web { --tk: var(--color-purple); }
+.tsk-tool-name.is-agent { --tk: var(--color-cyan); }
+.tsk-tool-name.is-mcp { --tk: var(--color-pink); }
+.tsk-tool-what { color: var(--text-faint); }
+
+/* markdown in replies and thread answers */
+.tsk-md { font-family: inherit; font-size: inherit; }
+.tsk-md > :first-child { margin-top: 0; }
+.tsk-md > :last-child { margin-bottom: 0; }
+.tsk-md p, .tsk-md ul, .tsk-md ol { margin: .45em 0; }
+.tsk-md li { margin: .15em 0; }
+.tsk-md h1, .tsk-md h2, .tsk-md h3, .tsk-md h4, .tsk-md h5, .tsk-md h6 { margin: .9em 0 .35em; line-height: 1.3;
+  color: var(--tsk-accent); font-weight: var(--font-bold); font-family: inherit; }
+.tsk-md h1 { font-size: 1.3em; } .tsk-md h2 { font-size: 1.18em; } .tsk-md h3 { font-size: 1.08em; }
+.tsk-md h4, .tsk-md h5, .tsk-md h6 { font-size: 1em; }
+.tsk-md strong { color: var(--text-normal); font-weight: var(--font-bold); }
+.tsk-md em { color: var(--text-muted); }
+.tsk-md :not(pre) > code { font-family: var(--font-monospace); font-size: .87em; padding: .1em .38em; border-radius: 4px;
+  color: var(--code-normal, var(--text-normal));
+  background: color-mix(in srgb, var(--tsk-accent) 13%, var(--code-background, var(--background-secondary))); }
+.tsk-md blockquote { margin: .5em 0; padding: 2px 0 2px 12px; border-left: 3px solid var(--background-modifier-border); color: var(--text-muted); }
+.tsk-md table { border-collapse: collapse; margin: .6em 0; font-size: .92em; }
+.tsk-md th, .tsk-md td { border: 1px solid var(--background-modifier-border); padding: 4px 10px; }
+.tsk-md th { background: var(--background-secondary); font-weight: var(--font-semibold); }
+.tsk-md tr:nth-child(even) td { background: color-mix(in srgb, var(--background-secondary) 50%, transparent); }
+.tsk-md hr { margin: 1em 0; border-color: var(--background-modifier-border); }
+
+/* code blocks: highlighted, with a language label and Copy button */
+.tsk-md pre { position: relative; margin: .6em 0; padding: 26px 14px 12px; border-radius: var(--radius-m); overflow-x: auto;
+  background: var(--code-background, var(--background-secondary-alt)); border: 1px solid var(--background-modifier-border);
+  font-size: .86em; line-height: 1.5; }
+.tsk-md pre > code { font-family: var(--font-monospace); white-space: pre; color: var(--code-normal, var(--text-normal)); background: none; padding: 0; }
+.tsk-code-bar { position: absolute; top: 4px; left: 12px; right: 6px; display: flex; align-items: center; gap: 8px;
+  user-select: none; -webkit-user-select: none; font-family: var(--font-interface); font-size: var(--font-ui-smaller); }
+.tsk-code-lang { flex: 1; color: var(--text-faint); text-transform: lowercase; }
+.tsk-code-copy { margin-left: auto; padding: 0 8px; height: 20px; font-size: inherit; box-shadow: none; opacity: 0; transition: opacity .15s; }
+.tsk-md pre:hover .tsk-code-copy { opacity: 1; }
+.tsk-md .token.comment, .tsk-md .token.prolog, .tsk-md .token.doctype, .tsk-md .token.cdata { color: var(--code-comment); font-style: italic; }
+.tsk-md .token.keyword, .tsk-md .token.atrule, .tsk-md .token.rule, .tsk-md .token.important { color: var(--code-keyword); }
+.tsk-md .token.string, .tsk-md .token.char, .tsk-md .token.attr-value, .tsk-md .token.regex, .tsk-md .token.url { color: var(--code-string); }
+.tsk-md .token.function, .tsk-md .token.class-name { color: var(--code-function); }
+.tsk-md .token.number, .tsk-md .token.boolean, .tsk-md .token.constant, .tsk-md .token.symbol { color: var(--code-value); }
+.tsk-md .token.property, .tsk-md .token.attr-name, .tsk-md .token.variable, .tsk-md .token.parameter { color: var(--code-property); }
+.tsk-md .token.tag, .tsk-md .token.selector, .tsk-md .token.builtin, .tsk-md .token.namespace { color: var(--code-tag); }
+.tsk-md .token.operator, .tsk-md .token.entity { color: var(--code-operator); }
+.tsk-md .token.punctuation { color: var(--code-punctuation); }
+.tsk-md .token.inserted { color: var(--color-green); } .tsk-md .token.deleted { color: var(--color-red); }
+
+/* links: coloured, underline on hover, purple once opened, ↗ on web links */
+.tsk-md a, .tsk-md a.external-link, .tsk-md a.internal-link { color: var(--link-color, var(--text-accent)); text-decoration: none;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 30%, transparent); background-image: none; padding-right: 0;
+  cursor: pointer; transition: color .15s, border-color .15s; }
+.tsk-md a:hover { color: var(--link-color-hover, var(--text-accent-hover)); border-bottom-color: currentColor; }
+.tsk-md a.is-visited, .tsk-md a.is-visited:hover { color: var(--color-purple); }
+.tsk-md a.external-link::after { content: "↗"; font-size: .75em; margin-left: 2px; opacity: .7; }
+
+/* threads */
+.tsk-thread { margin: 6px 0 10px; border: 1px solid var(--background-modifier-border); border-left: 3px solid var(--tsk-accent);
+  border-radius: var(--radius-m); background: var(--background-secondary); font-size: .95em; }
+.tsk-thread-head { display: flex; align-items: center; gap: 6px; padding: 5px 10px; cursor: pointer; color: var(--text-muted); user-select: none; }
+.tsk-thread-head:hover { color: var(--text-normal); }
+.tsk-thread-chev, .tsk-thread-del { display: flex; } .tsk-thread-chev svg, .tsk-thread-del svg { width: 14px; height: 14px; }
+.tsk-thread-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tsk-thread-count { font-size: var(--font-ui-smaller); color: var(--text-faint); }
+.tsk-thread-count.is-running { color: var(--tsk-accent); animation: tsk-pulse 1.6s ease-in-out infinite; }
+.tsk-thread-del { opacity: 0; } .tsk-thread-head:hover .tsk-thread-del { opacity: 1; }
+.tsk-thread-body { padding: 2px 12px 10px; display: flex; flex-direction: column; gap: 8px; }
+.tsk-thread-quote { color: var(--text-faint); border-left: 2px solid var(--background-modifier-border); padding-left: 8px; white-space: pre-wrap;
+  max-height: 6em; overflow: hidden; font-style: italic; }
+/* your questions: a tinted box like your prompts in the main conversation, so they're easy to find when scrolling */
+.tsk-thread-msg.is-user { color: var(--text-normal); white-space: pre-wrap; font-weight: var(--font-semibold);
+  padding: 6px 10px; border-radius: var(--radius-s); border-left: 3px solid var(--tsk-accent);
+  background: color-mix(in srgb, var(--tsk-accent) 16%, var(--background-primary)); }
+.tsk-thread-msg.is-user::before { content: "› "; color: var(--tsk-accent); }
+.tsk-thread-msg.is-assistant + .tsk-thread-msg.is-user { margin-top: 10px; } /* follow-ups */
+.tsk-thread-msg.is-streaming { white-space: pre-wrap; color: var(--text-muted); }
+.tsk-thread-status { color: var(--text-faint); font-style: italic; }
+.tsk-thread-input, .tsk-reader-compose textarea { width: 100%; resize: none; font-family: inherit; font-size: inherit; min-height: 2em; }
+
+/* bottom: status and the box that types into the terminal */
+.tsk-reader-footer { flex: none; border-top: 1px solid var(--background-modifier-border); padding: 6px 12px 10px; }
+.tsk-reader-status { color: var(--text-faint); font-size: var(--font-ui-smaller); padding-bottom: 4px; }
+.tsk-reader-status.is-waiting { color: var(--tsk-accent); }
+.tsk-reader-compose { display: flex; gap: 6px; align-items: flex-end; max-width: 900px; margin: 0 auto; }
+
+/* the reply being written, read live off the terminal */
+.tsk-live > .tsk-msg-body { white-space: pre-wrap; color: var(--text-muted); }
+.tsk-live > .tsk-msg-body::after { content: "▍"; color: var(--tsk-accent); animation: tsk-pulse 1s ease-in-out infinite; }
+.tsk-live > .tsk-msg-mark { animation: tsk-pulse 1.6s ease-in-out infinite; }
+
+/* Note folders in the task list: drag notes onto a folder (or the task) to move them */
+.tsk-folder-count { font-size: var(--font-ui-smaller); color: var(--text-faint); }
+.tsk-child[draggable="true"] { cursor: grab; }
+.tsk-child.is-dragging { opacity: .4; }
+.tsk-child.is-drop, .tsk-row.is-drop { background: color-mix(in srgb, var(--tsk-color, var(--interactive-accent)) 30%, transparent);
+  outline: 1px dashed var(--tsk-color, var(--interactive-accent)); outline-offset: -1px; }
+.tsk-children .tsk-tree { margin-left: 10px; }
+
+/* Each Claude in a task has its own colour (Claude 1 blue, 2 orange, 3 green…), on its terminal tab,
+   its Reader tab and the Reader itself, on top of the task's colour */
+.workspace-tab-header.tsk-slot .workspace-tab-header-inner { border-left: 3px solid var(--tsk-slot); }
+.workspace-tab-header.tsk-slot .workspace-tab-header-inner-icon { color: var(--tsk-slot); }
+.tsk-reader-view.view-content { border-top: 3px solid var(--tsk-slot, transparent); }
+
+/* "/" command menu above the Reader's box */
+.tsk-reader-compose { position: relative; }
+.tsk-slash { position: absolute; left: 0; right: 0; bottom: calc(100% + 4px); max-height: 320px; overflow-y: auto; z-index: 20;
+  background: var(--background-primary); border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m);
+  box-shadow: var(--shadow-s); padding: 4px; font-size: var(--font-ui-small); }
+.tsk-slash-item { display: flex; gap: 8px; align-items: baseline; padding: 3px 8px; border-radius: var(--radius-s); cursor: pointer; white-space: nowrap; }
+.tsk-slash-item.is-selected, .tsk-slash-item:hover { background: var(--background-modifier-hover); }
+.tsk-slash-item.is-selected .tsk-slash-name { color: var(--text-accent); }
+.tsk-slash-name { font-family: var(--font-monospace); font-weight: 600; flex-shrink: 0; }
+.tsk-slash-source { color: var(--text-faint); font-size: var(--font-ui-smaller); flex-shrink: 0; }
+.tsk-slash-desc { color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* Consecutive tool calls folded into one line; click it to open the list */
+.tsk-tool-group-head { display: flex; align-items: center; gap: 6px; font-size: .85em; line-height: 1.6; color: var(--text-muted); cursor: pointer;
+  border-radius: var(--radius-s); padding: 0 4px; margin-left: -4px; width: fit-content; max-width: 100%; }
+.tsk-tool-group-head:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
+.tsk-tool-group-chevron::before { content: "▸"; display: inline-block; width: 1em; text-align: center; }
+.tsk-tool-group.is-open .tsk-tool-group-chevron::before { content: "▾"; }
+.tsk-tool-group-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tsk-tool-group-list { display: none; padding-left: 1.2em; }
+.tsk-tool-group.is-open .tsk-tool-group-list { display: block; }
+/* A lone tool call: no header, just the line */
+.tsk-tool-group[data-n="1"] .tsk-tool-group-head { display: none; }
+.tsk-tool-group[data-n="1"] .tsk-tool-group-list { display: block; padding-left: 0; }
+/* Rewound (/rewind, Esc Esc): still shown, greyed out, under a "↩ Rewound" line; Claude no longer has it */
+.tsk-msg.is-rewound, .tsk-tool-group.is-rewound { opacity: .8; }
+.tsk-tool-group.is-rewound .tsk-msg.is-rewound { opacity: 1; } /* the group is greyed already */
+.tsk-msg-user.is-rewound { border-style: dashed; }
+.tsk-rewound-label { margin: 22px 0 4px; font-size: var(--font-ui-smaller); color: var(--text-faint); font-style: italic;
+  border-top: 1px dashed var(--background-modifier-border); padding-top: 4px; }
+.tsk-rewound-label + .tsk-msg-user { margin-top: 10px; }
+.tsk-rewound-label + .tsk-msg-user::before { display: none; }
+/* Your name in the sidebar bar (click to change) */
+.tsk-bar-name { display: flex; align-items: center; gap: 4px; font-size: var(--font-ui-smaller); color: var(--text-muted); cursor: pointer;
+  padding: 2px 6px; border-radius: var(--radius-s); margin-right: 2px; }
+.tsk-bar-name:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
+.tsk-bar-name-icon { display: flex; } .tsk-bar-name-icon svg { width: 12px; height: 12px; }
+/* One Claude per row: "Reader n | Claude n ●"; each half opens its own tab */
+.tsk-child.tsk-pair { gap: 2px; padding-right: 8px; }
+.tsk-child.tsk-pair:hover { background: none; }
+.tsk-pair-half { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 0 6px; border-radius: var(--radius-s); }
+.tsk-pair-half:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
+.tsk-pair-half.is-active { background: color-mix(in srgb, var(--tsk-color, var(--interactive-accent)) 30%, transparent); color: var(--text-normal); font-weight: var(--font-semibold); }
+.tsk-pair-half .tsk-child-label { flex: initial; }
+.tsk-pair-sep { color: var(--text-faint); }
+.tsk-pair .tsk-state { margin-left: auto; }
+.tsk-child.tsk-pair { container-type: inline-size; }
+@container (max-width: 295px) { .tsk-pair-shell .tsk-child-label { display: none; } }
+/* A multiple-choice question from Claude (AskUserQuestion), as a card above the message box */
+/* A question from Claude above the message box: a multiple-choice card (AskUserQuestion), or a
+   permission / folder-trust prompt as buttons */
+.tsk-reader-prompt { border: 1px solid var(--tsk-accent); border-radius: var(--radius-m); padding: 8px 10px; margin-bottom: 8px; }
+.tsk-prompt-context { margin: 0 0 8px; font-size: var(--font-ui-smaller); white-space: pre-wrap; max-height: 12em; overflow: auto; background: none; padding: 0;
+  user-select: text; -webkit-user-select: text; }
+.tsk-prompt-options { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.tsk-prompt-options button { text-align: left; height: auto; white-space: normal; padding: 4px 10px; }
+.tsk-prompt-cancel { color: var(--text-muted); }
+.tsk-reader-prompt.is-question { max-height: 60vh; overflow-y: auto; }
+.tsk-reader-prompt.is-question:focus { outline: none; }
+.tsk-reader-prompt.is-question:focus-within { box-shadow: 0 0 0 2px color-mix(in srgb, var(--tsk-accent) 40%, transparent); }
+.tsk-q + .tsk-q { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--background-modifier-border); }
+.tsk-q-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.tsk-q-chip { font-size: var(--font-ui-smaller); font-weight: var(--font-bold); padding: 1px 8px; border-radius: 10px;
+  background: color-mix(in srgb, var(--tsk-accent) 25%, transparent); }
+.tsk-q-text { font-weight: var(--font-semibold); }
+.tsk-q.is-current .tsk-q-text { text-decoration: underline; text-decoration-color: var(--tsk-accent); text-underline-offset: 3px; }
+.tsk-q-hint { font-size: var(--font-ui-smaller); color: var(--text-faint); }
+.tsk-q-opt { display: flex; gap: 8px; align-items: flex-start; padding: 5px 8px; border-radius: var(--radius-s); cursor: pointer; border: 1px solid transparent; }
+.tsk-q-opt:hover { background: var(--background-modifier-hover); }
+.tsk-q-opt.is-on { border-color: var(--tsk-accent); background: color-mix(in srgb, var(--tsk-accent) 12%, transparent); }
+.tsk-q-num { flex: none; min-width: 1.4em; height: 1.4em; line-height: 1.4em; text-align: center; border-radius: 4px; font-size: .85em; font-weight: var(--font-bold);
+  font-variant-numeric: tabular-nums; background: var(--background-modifier-hover); color: var(--text-muted); margin-top: .1em; }
+.tsk-q-opt.is-on .tsk-q-num { background: var(--tsk-accent); color: var(--text-on-accent); }
+.tsk-q-mark { flex: none; width: 1.1em; color: var(--tsk-accent); }
+.tsk-q-label { font-weight: var(--font-medium); }
+.tsk-q-desc { font-size: .9em; color: var(--text-muted); }
+.tsk-q-other { width: 100%; margin-top: 4px; }
+.tsk-q-bar { flex-direction: row; margin-top: 10px; }
+.tsk-q-keys { align-self: center; margin-left: auto; font-size: var(--font-ui-smaller); color: var(--text-faint); }
+.tsk-q-review { white-space: pre-wrap; font-size: var(--font-ui-small); color: var(--text-muted); user-select: text; -webkit-user-select: text; }
+.tsk-q-sent { color: var(--text-muted); font-size: var(--font-ui-small); }
+
+/* Claude's terminal in the message area, for menus the Reader can't show as buttons (/model, /config…) */
+.tsk-mini-term { border: 1px solid var(--tsk-accent, var(--interactive-accent)); border-radius: var(--radius-m); margin: 0 auto 8px; max-width: 900px; overflow: hidden; }
+.tsk-mini-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 8px; font-size: var(--font-ui-smaller);
+  color: var(--text-muted); background: var(--background-secondary); }
+.tsk-mini-close { padding: 0 4px; }
+.tsk-mini-body { position: relative; height: min(460px, 55vh); background: var(--background-primary); }
+
+/* A task (and an epic with its tasks): its row and what's listed under it share a light tint of its colour.
+   The 3px stripe on the row's left edge (.tsk-row's inset box-shadow) carries on down the box's left
+   edge past all of it; what's listed stays indented. The line is a background stripe, so the tint can
+   fill the whole box. The tint is solid (mixed with the sidebar background, not see-through), so a
+   task inside an epic shows its own colour. */
+.tsk-row.is-boxed:not(.is-current):not(:hover) { background: color-mix(in srgb, var(--tsk-color, var(--interactive-accent)) 30%, var(--background-secondary)); }
+.tsk-children.is-boxed, .tsk-epic-kids { margin-left: 0; border-left: none;
+  background:
+    linear-gradient(to right, var(--tsk-color, transparent) 3px, transparent 3px),
+    color-mix(in srgb, var(--tsk-color, var(--interactive-accent)) 30%, var(--background-secondary)); }
+.tsk-children.is-boxed { padding-left: 24px; }
+.tsk-epic-kids { padding-left: 20px; }
+/* One box: square corners where the parts meet, rounded at the bottom */
+.tsk-row.is-boxed:has(+ .tsk-children, + .tsk-epic-kids) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.tsk-children.is-boxed, .tsk-epic-kids { border-radius: 0 0 var(--radius-s) var(--radius-s); }
+.tsk-children.is-boxed:has(+ .tsk-epic-kids) { border-radius: 0; }
+/* The row you're on stays stronger than the 30% box tint */
+.tsk-row.is-boxed.is-current { background: color-mix(in srgb, var(--tsk-color, var(--interactive-accent)) 42%, var(--background-secondary)); }
+
+/* Worktree name and status: one step up from the faintest grey, still dimmer than the ticket title */
+.tsk-detail { color: color-mix(in srgb, var(--text-muted) 70%, var(--text-faint)); }
+
+/* "▾ 2 tasks": folds an epic's tasks in and out, apart from the epic */
+.tsk-epic-kids-head { display: flex; align-items: center; gap: 6px; padding: 2px 8px; font-size: var(--font-ui-smaller); color: var(--text-muted);
+  cursor: pointer; border-radius: var(--radius-s); width: fit-content; }
+.tsk-epic-kids-head:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
+.tsk-epic-kids-head .tsk-chevron { padding-top: 0; }
+
+/* Your message box: the › and your text sit closer to the left stripe */
+.tsk-msg.tsk-msg-user { padding-left: 7px; gap: 6px; }
+.tsk-row.is-boxed:hover:not(.is-current) { background: color-mix(in srgb, var(--tsk-color, var(--interactive-accent)) 36%, var(--background-secondary)); }
+
+/* Sidebar greys a little greyer (dimmer), so they stand apart from the white text */
+.tsk-sub { color: color-mix(in srgb, var(--text-muted) 85%, var(--text-faint)); }
+.tsk-detail { color: color-mix(in srgb, var(--text-muted) 55%, var(--text-faint)); }
+.tsk-child { color: color-mix(in srgb, var(--text-muted) 85%, var(--text-faint)); }
+.tsk-child:hover, .tsk-child.is-active { color: var(--text-normal); }
+
+/* A task's own row (title and icon) is a stronger shade than the foldable box under it */
+.tsk-row.is-boxed:not(.is-current):not(:hover) { background: color-mix(in srgb, var(--tsk-color, var(--interactive-accent)) 45%, var(--background-secondary)); }
+.tsk-row.is-boxed:hover:not(.is-current) { background: color-mix(in srgb, var(--tsk-color, var(--interactive-accent)) 50%, var(--background-secondary)); }
+.tsk-row.is-boxed.is-current { background: color-mix(in srgb, var(--tsk-color, var(--interactive-accent)) 58%, var(--background-secondary)); }
+
+/* "▾ Files · 14": folds a task's folders and notes in and out */
+.tsk-files-head { display: flex; align-items: center; gap: 6px; padding: 2px 8px; margin-top: 3px; font-size: var(--font-ui-smaller);
+  color: var(--text-muted); cursor: pointer; border-radius: var(--radius-s); width: fit-content; }
+.tsk-files-head:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
+.tsk-files-head .tsk-chevron { padding-top: 0; }
+
+/* Fold lines ("Files · 14", an epic's "1 task") look like section headings, not items:
+   small uppercase bold, with a divider above across the full width */
+.tsk-files-head, .tsk-epic-kids-head { width: auto; margin: 6px 0 2px; padding: 5px 8px 2px; border-radius: 0;
+  border-top: 1px solid color-mix(in srgb, var(--tsk-color, var(--background-modifier-border)) 45%, transparent);
+  font-size: var(--font-ui-smaller); font-weight: var(--font-bold); text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); }
+.tsk-files-head:hover, .tsk-epic-kids-head:hover { background: none; color: var(--text-normal); }
+.tsk-epic-kids-head { margin-top: 0; }
+
+/* A divider above "New Reader" (the first of the add rows), in every task, the epic and Other */
+
+/* Folders vs files in a task's Files section: yellow folders (bolder names), dark purple files */
+.tsk-child-icon.tsk-icon-folder { color: #e3b341 !important; }
+.tsk-child-icon.tsk-icon-folder svg { fill: color-mix(in srgb, #e3b341 35%, transparent); }
+.tsk-child-icon.tsk-icon-file { color: #3b1a73 !important; }
+.tsk-child-icon.tsk-icon-mynotes { color: #3fb950 !important; }
+.tsk-child.tsk-folder .tsk-child-label { font-weight: 600; }
+
+/* Claude's status line in the Reader footer */
+.tsk-reader-info { color: var(--text-muted); font-size: var(--font-ui-smaller); font-family: var(--font-monospace); padding-bottom: 4px; line-height: 1.5; }
+.tsk-info-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tsk-info-model { color: var(--color-purple); }
+.tsk-info-branch { color: inherit; }
+.tsk-info-staged, .tsk-info-bar.is-green { color: var(--color-green); }
+.tsk-info-modified, .tsk-info-bar.is-yellow { color: var(--color-yellow); }
+.tsk-info-bar.is-red { color: var(--color-red); }
+.tsk-info-mode { color: var(--text-faint); }
+
+/* Claude's icon (status line, input field, send button) */
+.tsk-claude-icon-wrap { position: relative; display: inline-flex; vertical-align: middle; margin: 0 0.25em; }
+.tsk-claude-icon { width: 1.35em; height: 1.35em; display: block; }
+/* Tooltip with the emoji's Slack name: shows after 0.35 s of hovering (the browser's own takes ~1 s) */
+.tsk-claude-icon-wrap::after { opacity: 0; visibility: hidden; transition: opacity 0.1s, visibility 0s linear 0.1s; }
+.tsk-claude-icon-wrap:hover::after { opacity: 1; visibility: visible; transition: opacity 0.12s ease 0.35s, visibility 0s linear 0.35s; }
+/* Opens to the right of the icon (the status and input icons sit at the pane's left edge, where a
+   centred tooltip would be cut off); the send button's opens to the left. */
+.tsk-claude-icon-wrap::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 4px); left: 0;
+  background: var(--background-secondary-alt, var(--background-secondary)); color: var(--text-normal); border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s); padding: 2px 6px; font-size: var(--font-ui-smaller); font-family: var(--font-interface); white-space: nowrap;
+  pointer-events: none; z-index: 10; box-shadow: var(--shadow-s); }
+.tsk-compose-box { position: relative; flex: 1; min-width: 0; display: flex; }
+.tsk-reader-compose .tsk-compose-box.is-empty textarea { padding-left: 2.4em; }
+.tsk-compose-box:not(.is-empty) .tsk-compose-icon, .tsk-compose-box:not(.is-empty) .tsk-compose-hint { display: none; }
+.tsk-compose-icon { position: absolute; left: 0.5em; top: 0; height: 2em; display: flex; align-items: center; }
+.tsk-compose-icon .tsk-claude-icon { filter: grayscale(1); opacity: 0.45; }
+.tsk-compose-icon .tsk-claude-icon-wrap { margin: 0; }
+.tsk-compose-hint { position: absolute; left: 2.4em; top: 0; height: 2em; display: flex; align-items: center; padding-left: 1px;
+  color: var(--text-faint); pointer-events: none; white-space: nowrap; overflow: hidden; right: 0; }
+.tsk-send { cursor: pointer; display: flex; align-items: center; height: 2em; border-radius: var(--radius-s); padding: 0 2px; }
+.tsk-send .tsk-claude-icon { width: 1.8em; height: 1.8em; transition: transform 0.1s; }
+.tsk-send:hover .tsk-claude-icon { transform: scale(1.15); }
+.tsk-send .tsk-claude-icon-wrap { margin: 0; }
+.tsk-send .tsk-claude-icon-wrap::after { content: "Send"; left: auto; right: 0; }
+.tsk-reader-compose .tsk-clear-btn { flex: none; font-size: 0.85em; height: calc(2em / 0.85); padding: 0 8px; font-family: var(--font-monospace);
+  color: var(--text-muted); background: transparent; box-shadow: none; border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s); cursor: pointer; }
+.tsk-reader-compose .tsk-clear-btn:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
+
+/* The footer (status line, status, question text) can be selected and copied */
+.tsk-reader-footer .tsk-reader-info, .tsk-reader-footer .tsk-reader-status, .tsk-reader-footer .tsk-prompt-context,
+.tsk-reader-footer .tsk-reader-info *, .tsk-reader-footer .tsk-reader-status * { user-select: text; -webkit-user-select: text; cursor: text; }
+.tsk-reader-footer .tsk-info-branch { cursor: pointer; }
+
+/* Reader info line: cost next to the model, task link, context as a small rounded meter */
+.tsk-info-cost { color: var(--text-normal); font-weight: 600; }
+.tsk-info-task { color: inherit; }
+.tsk-reader-footer .tsk-info-task { cursor: pointer; }
+.tsk-info-meter { display: inline-block; width: 70px; height: 6px; border-radius: 3px; vertical-align: middle;
+  background: var(--background-modifier-border); overflow: hidden; }
+.tsk-info-meter-fill { display: block; height: 100%; border-radius: 3px; }
+.tsk-info-meter-fill.is-green { background: var(--color-green); }
+.tsk-info-meter-fill.is-yellow { background: var(--color-yellow); }
+.tsk-info-meter-fill.is-red { background: var(--color-red); }
+/* No name tooltip on :claude-code-cute: (the Send button keeps its "Send") */
+.tsk-claude-icon-wrap.no-tip::after { display: none; }
+.tsk-send .tsk-claude-icon-wrap.no-tip::after { display: block; }
+
+/* "✓ Answered": a question Claude asked, with your answer marked, kept in the conversation */
+.tsk-answered:empty { display: none; }
+.tsk-answered { margin: 6px 0 4px; padding: 8px 10px; border-left: 2px solid color-mix(in srgb, var(--tsk-accent) 60%, transparent);
+  border-radius: 0 var(--radius-s) var(--radius-s) 0; background: color-mix(in srgb, var(--tsk-accent) 6%, transparent); }
+.tsk-answered-head { color: var(--color-green); font-weight: var(--font-semibold); font-size: var(--font-ui-small); margin-bottom: 6px; }
+.tsk-answered-head.is-skipped { color: var(--text-faint); margin-bottom: 0; }
+.tsk-answered .tsk-q-opt.is-static { cursor: default; }
+.tsk-answered .tsk-q-opt.is-static:not(.is-on):hover { background: none; }
+.tsk-answered .tsk-q-opt.is-static:not(.is-on) { opacity: .75; }
+
+.theme-dark .tsk-chevron, .theme-dark .tsk-chevron:hover { color: #ffffff; }
+.theme-light .tsk-chevron { color: var(--text-normal); }
+.tsk-folder-emoji { flex: none; display: flex; align-items: center; font-size: 13px; line-height: 1; }
+
+.tsk-compose-images { display: flex; flex-wrap: wrap; gap: 8px; max-width: 900px; margin: 0 auto 8px; }
+.tsk-compose-images:empty { display: none; }
+.tsk-compose-image { position: relative; }
+.tsk-compose-image img { display: block; height: 64px; max-width: 200px; object-fit: cover; border-radius: var(--radius-s);
+  border: 1px solid var(--background-modifier-border); }
+.tsk-compose-image-remove { position: absolute; top: -7px; right: -7px; width: 18px; height: 18px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; font-size: 10px; cursor: pointer; color: var(--text-muted);
+  background: var(--background-secondary); border: 1px solid var(--background-modifier-border); }
+.tsk-compose-image-remove:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
+.tsk-msg-images { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.tsk-msg-images img { max-height: 160px; max-width: 100%; border-radius: var(--radius-s); cursor: zoom-in;
+  border: 1px solid var(--background-modifier-border); }
+.tsk-msg-images img.is-big { max-height: none; cursor: zoom-out; }
+
+.tsk-agents { flex: none; display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; padding: 6px 12px;
+  border-top: 1px solid var(--background-modifier-border); max-height: 32%; overflow-y: auto; font-size: var(--font-ui-smaller); }
+.tsk-agents-label { display: flex; align-items: center; gap: 5px; color: var(--text-muted); padding-right: 2px; }
+.tsk-agents.has-running .tsk-agents-label { color: var(--color-cyan); font-weight: 600; }
+.tsk-agents-icon { display: flex; }
+.tsk-agents-icon svg { width: 15px; height: 15px; }
+.tsk-agent { position: relative; overflow: hidden; cursor: pointer; min-width: 0; max-width: 100%; padding: 4px 9px;
+  border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); background: var(--background-secondary);
+  transition: border-color 0.15s, background-color 0.15s; }
+.tsk-agent:hover { border-color: var(--interactive-accent); }
+.tsk-agent.is-running { border-color: color-mix(in srgb, var(--color-cyan) 60%, transparent);
+  background: color-mix(in srgb, var(--color-cyan) 9%, var(--background-secondary)); }
+.tsk-agent.is-running::after { content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: 35%;
+  background: linear-gradient(90deg, transparent, var(--color-cyan), transparent); animation: tsk-agent-sweep 1.8s linear infinite; }
+.tsk-agent.is-current { cursor: default; border-color: var(--interactive-accent); box-shadow: 0 0 0 1px var(--interactive-accent); }
+.tsk-agent.is-done, .tsk-agent.is-stalled { opacity: 0.8; }
+.tsk-agent.is-done:hover, .tsk-agent.is-stalled:hover, .tsk-agent.is-current { opacity: 1; }
+.tsk-agent-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.tsk-agent-name { color: var(--text-normal); font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tsk-agent-meta { color: var(--text-faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tsk-agent-action { color: var(--text-muted); font-family: var(--font-monospace); font-size: 0.92em; margin-top: 2px;
+  max-width: 34em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tsk-agent-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--color-cyan);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-cyan) 60%, transparent); animation: tsk-agent-pulse 1.4s ease-out infinite; }
+.tsk-agent-done-icon { display: flex; flex: none; color: var(--color-green); }
+.tsk-agent.is-stalled .tsk-agent-done-icon { color: var(--text-faint); }
+.tsk-agent-done-icon svg { width: 13px; height: 13px; }
+.tsk-agent-toggle { display: flex; align-items: center; color: var(--text-muted); background: transparent; border-style: dashed; }
+@keyframes tsk-agent-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-cyan) 60%, transparent); }
+  70% { box-shadow: 0 0 0 6px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; } }
+@keyframes tsk-agent-sweep { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+
+.tsk-agent-bar { display: flex; align-items: center; gap: 10px; max-width: 900px; margin: 0 auto 6px; }
+.tsk-agent-back { display: flex; align-items: center; gap: 5px; font-size: var(--font-ui-smaller); padding: 2px 10px; height: auto; cursor: pointer; }
+.tsk-agent-back-icon { display: flex; }
+.tsk-agent-back-icon svg { width: 14px; height: 14px; }
+.tsk-agent-status { color: var(--text-faint); font-size: var(--font-ui-smaller); font-variant-numeric: tabular-nums; }
+.tsk-agent-status.is-running { color: var(--color-cyan); }
+.tsk-agent-compose-icon { color: var(--text-faint); opacity: 0.7; }
+.tsk-agent-compose-icon svg { width: 18px; height: 18px; }
+.tsk-agent-send { color: var(--color-cyan); padding: 0 6px; }
+.tsk-agent-send svg { width: 18px; height: 18px; }
+.tsk-agent-send:hover { background: var(--background-modifier-hover); }
+.tsk-agent-open { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 6px; padding: 3px 10px; height: auto;
+  font-size: var(--font-ui-smaller); cursor: pointer; color: var(--color-cyan); }
+.tsk-agent-open-icon { display: flex; }
+.tsk-agent-open-icon svg { width: 14px; height: 14px; }
+.tsk-reader-waiting { display: flex; flex-direction: column; gap: 6px; max-width: 900px; margin: 6px auto 0; }
+.tsk-reader-waiting:empty { display: none; }
+.tsk-waiting-msg { padding: 10px 14px; border-radius: var(--radius-m); border: 1px dashed color-mix(in srgb, var(--tsk-accent) 60%, transparent); border-left: 5px dashed var(--tsk-accent); background: color-mix(in srgb, var(--tsk-accent) 12%, var(--background-secondary)); }
+.tsk-waiting-label { font-size: var(--font-ui-smaller); color: var(--tsk-accent); margin-bottom: 2px; }
+.tsk-waiting-text { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-normal); }

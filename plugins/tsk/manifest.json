@@ -1,0 +1,9 @@
+{
+  "id": "tsk",
+  "name": "Tasks & terminals",
+  "version": "1.6.0",
+  "minAppVersion": "1.7.0",
+  "description": "Sidebar of tsk tasks; each task gets its own layout with its notes and its terminals (Claude session, shells).",
+  "author": "Miro",
+  "isDesktopOnly": true
+}

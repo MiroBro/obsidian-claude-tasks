@@ -1,0 +1,10 @@
+{
+  "vault": "C:\\Users\\You\\Documents\\MyVault",
+  "checkoutRoot": "C:\\Projects",
+  "checkouts": { "main": "MyProject" },
+  "linear": { "workspace": "your-workspace", "prefix": "ABC" },
+  "python": "C:\\Path\\To\\python.exe",
+  "claude": "C:\\Users\\You\\.local\\bin\\claude.exe",
+  "otherDir": "C:\\Users\\You\\.local\\share\\tsk\\other",
+  "homeDir": "C:\\Users\\You\\Documents\\MyVault\\Home"
+}
