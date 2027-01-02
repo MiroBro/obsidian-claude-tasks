@@ -319,6 +319,8 @@
   -webkit-mask-image: linear-gradient(to right, #000 75%, transparent); mask-image: linear-gradient(to right, #000 75%, transparent); }
 .tsk-msg.is-folded > .tsk-msg-body > :first-child { margin-top: 0; }
 .tsk-msg-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tsk-msg-time { flex: none; color: var(--text-faint); font-size: var(--font-ui-smaller); line-height: inherit; white-space: nowrap;
+  font-variant-numeric: tabular-nums; user-select: none; -webkit-user-select: none; cursor: default; }
 /* your turns: a clearly separate card, with a rule above it marking where each new turn starts */
 .tsk-msg-user { position: relative; margin: 34px 0 12px; padding: 10px 14px; border-radius: var(--radius-m);
   background: color-mix(in srgb, var(--tsk-accent) 30%, var(--background-secondary));

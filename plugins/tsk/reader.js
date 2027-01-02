@@ -303,6 +303,14 @@ module.exports = ({ ItemView, Menu, MarkdownRenderer, loadPrism, setIcon, VIEW_R
   poll() {
     this.readTranscript();
     this.updateWaiting();
+    this.refreshTimesOnNewDay();
+  }
+
+  refreshTimesOnNewDay() {
+    const today = new Date().toDateString();
+    if (today === this.timesDay) return;
+    this.timesDay = today;
+    for (const el of this.feed?.querySelectorAll(".tsk-msg-time") || []) el.setText(timeLabel(el.dataset.at));
   }
 
   readTranscript() {
@@ -361,6 +369,7 @@ module.exports = ({ ItemView, Menu, MarkdownRenderer, loadPrism, setIcon, VIEW_R
     this.items = [];
     try {
       this.take(e);
+      for (const it of this.items) it.at = e.timestamp;
       return this.items;
     } finally {
       this.items = kept;
@@ -907,6 +916,10 @@ module.exports = ({ ItemView, Menu, MarkdownRenderer, loadPrism, setIcon, VIEW_R
       mark.onclick = (e) => { e.stopPropagation(); el.toggleClass("is-folded", !el.hasClass("is-folded")); };
       body.addClass("markdown-rendered");
       ready = MarkdownRenderer.render(this.app, it.text, body, this.plugin.sourcePathFor(this.sid), this).then(() => this.enhance(body));
+      if (timeLabel(it.at)) {
+        const time = el.createSpan({ cls: "tsk-msg-time", text: timeLabel(it.at), attr: { "aria-label": new Date(it.at).toLocaleString() } });
+        time.dataset.at = it.at;
+      }
     } else if (it.role === "tool") {
       const [name, ...what] = it.text.split("  ");
       const line = body.createDiv({ cls: "tsk-tool-line" });
@@ -2246,6 +2259,16 @@ function answersFromText(text) {
   const out = {};
   for (const m of String(text || "").matchAll(/"((?:[^"\\]|\\.)*)"="((?:[^"\\]|\\.)*)"/g)) out[m[1]] = m[2];
   return out;
+}
+
+function timeLabel(at) {
+  const date = new Date(at);
+  if (!at || isNaN(date)) return "";
+  const time = date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const now = new Date();
+  if (date.toDateString() === now.toDateString()) return time;
+  const year = date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" };
+  return `${date.toLocaleDateString([], { day: "numeric", month: "short", ...year })}, ${time}`;
 }
 
 // Long tool input or output is cut, so one big file read doesn't swamp the Reader (or memory).

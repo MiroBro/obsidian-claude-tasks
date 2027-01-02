@@ -5,7 +5,13 @@ const STALLED_AFTER_MS = 20 * 60000;
 const ACTION_LENGTH = 90;
 const HANDBACK_TOOLS = new Set(["SubagentHandback"]);
 const READ_LIMIT_BYTES = 16 * 1024 * 1024;
+const HEAD_BYTES = 256 * 1024;
+const TAIL_BYTES = 512 * 1024;
+const COUNT_CHUNK_BYTES = 4 * 1024 * 1024;
+const COUNT_ABANDONED_MS = 5000;
 const ENTRY_TYPES = /"type":"(user|assistant)"/;
+const ASSISTANT_MARK = Buffer.from('"type":"assistant"');
+const PROMPT_MARK = Buffer.from('"role":"user","content":"');
 
 const oneLine = (text, max) => {
   const flat = String(text || "").replace(/\s+/g, " ").trim();
@@ -62,6 +68,116 @@ function readAppended(state, file) {
   return { lines: all.subarray(0, end).toString("utf8").split("\n") };
 }
 
+function readSlice(file, from, to) {
+  const buf = Buffer.alloc(Math.max(0, to - from));
+  const fd = fs.openSync(file, "r");
+  try { return buf.subarray(0, fs.readSync(fd, buf, 0, buf.length, from)); } finally { fs.closeSync(fd); }
+}
+
+function parseLine(line) {
+  const text = line.toString("utf8");
+  if (!ENTRY_TYPES.test(text)) return null;
+  try { return JSON.parse(text); } catch (_) { return null; }
+}
+
+function startTime(file, size) {
+  for (let bytes = HEAD_BYTES; ; bytes *= 4) {
+    const head = readSlice(file, 0, Math.min(size, bytes, READ_LIMIT_BYTES));
+    let at = 0;
+    for (let newline = head.indexOf(10); newline >= 0; newline = head.indexOf(10, at)) {
+      const entry = parseLine(head.subarray(at, newline));
+      const time = entry?.type === "user" || entry?.type === "assistant" ? Date.parse(entry.timestamp || "") : 0;
+      if (time) return time;
+      at = newline + 1;
+    }
+    if (bytes >= size || bytes >= READ_LIMIT_BYTES) return 0;
+  }
+}
+
+function showsAction(buf, from) {
+  let stop = buf.lastIndexOf(10);
+  while (stop > from) {
+    const newline = buf.lastIndexOf(10, stop - 1);
+    const line = buf.subarray(newline + 1, stop);
+    if (newline < from) return false;
+    if (line.indexOf(ASSISTANT_MARK) >= 0) {
+      const entry = parseLine(line);
+      if (entry?.type === "assistant" && Array.isArray(entry.message?.content) && entry.message.content.some(actionOf)) return true;
+    }
+    stop = newline;
+  }
+  return false;
+}
+
+function tailStart(file, size) {
+  for (let bytes = TAIL_BYTES; bytes < size; bytes *= 4) {
+    const last = bytes >= READ_LIMIT_BYTES;
+    const from = size - Math.min(bytes, READ_LIMIT_BYTES);
+    const buf = readSlice(file, from, size);
+    const newline = buf.indexOf(10);
+    if (newline >= 0 && (last || showsAction(buf, newline))) return from + newline + 1;
+    if (last) return from;
+  }
+  return 0;
+}
+
+const isHandback = (block) => block?.type === "tool_use" && HANDBACK_TOOLS.has(block.name);
+const isToolCall = (block) => block?.type === "tool_use" && !HANDBACK_TOOLS.has(block.name);
+const isPrompt = (entry) => entry.type === "user" && typeof entry.message?.content === "string" && !entry.isMeta;
+
+function tally(count, line) {
+  if (line.indexOf(ASSISTANT_MARK) < 0 && line.indexOf(PROMPT_MARK) < 0) return;
+  const entry = parseLine(line);
+  if (!entry) return;
+  if (isPrompt(entry)) count.handedBack = false;
+  const content = entry.type === "assistant" ? entry.message?.content : null;
+  if (!Array.isArray(content)) return;
+  count.tools += content.filter(isToolCall).length;
+  if (content.some(isHandback)) count.handedBack = true;
+}
+
+const toolCounts = new Map();
+let countQueue = Promise.resolve();
+
+async function countToolCalls(file, until, wanted) {
+  let count = toolCounts.get(file);
+  if (!count || count.offset > until) count = { offset: 0, tools: 0, handedBack: false };
+  if (count.offset === until) return { ...count };
+  const handle = await fs.promises.open(file, "r");
+  try {
+    let position = count.offset;
+    let pieces = [];
+    while (position < until) {
+      if (!wanted()) return null;
+      const buf = Buffer.alloc(Math.min(COUNT_CHUNK_BYTES, until - position));
+      const { bytesRead } = await handle.read(buf, 0, buf.length, position);
+      if (!bytesRead) return null;
+      const chunk = buf.subarray(0, bytesRead);
+      let at = 0;
+      for (let newline = chunk.indexOf(10); newline >= 0; newline = chunk.indexOf(10, at)) {
+        const line = chunk.subarray(at, newline);
+        tally(count, pieces.length ? Buffer.concat([...pieces, line]) : line);
+        pieces = [];
+        at = newline + 1;
+        count.offset = position + at;
+      }
+      if (at < chunk.length) pieces.push(chunk.subarray(at));
+      position += bytesRead;
+      toolCounts.set(file, count);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    return count.offset === until ? { ...count } : null;
+  } finally {
+    await handle.close();
+  }
+}
+
+function queueToolCount(file, until, wanted) {
+  const job = countQueue.then(() => (wanted() ? countToolCalls(file, until, wanted) : null)).catch(() => null);
+  countQueue = job;
+  return job;
+}
+
 class AgentTracker {
   constructor(dir, id) {
     this.dir = dir;
@@ -75,16 +191,43 @@ class AgentTracker {
   clear() {
     this.offset = 0;
     this.rest = Buffer.alloc(0);
-    this.tools = 0;
+    this.positioned = false;
+    this.tailFrom = 0;
+    this.recentTools = 0;
+    this.earlierTools = null;
+    this.counting = false;
     this.started = 0;
     this.lastAt = 0;
     this.action = "";
-    this.handedBack = false;
+    this.handedBack = null;
   }
 
   get file() { return path.join(this.dir, `agent-${this.id}.jsonl`); }
 
+  get tools() { return this.earlierTools === null ? null : this.earlierTools + this.recentTools; }
+
+  skipToTail() {
+    const size = fs.statSync(this.file).size;
+    this.started = startTime(this.file, size);
+    this.tailFrom = tailStart(this.file, size);
+    this.offset = this.tailFrom;
+    this.positioned = true;
+    if (!this.tailFrom) this.earlierTools = 0;
+  }
+
+  async countEarlierTools() {
+    if (this.earlierTools !== null || this.counting) return;
+    this.counting = true;
+    const from = this.tailFrom;
+    const earlier = await queueToolCount(this.file, from, () => this.tailFrom === from && Date.now() - this.refreshedAt < COUNT_ABANDONED_MS);
+    this.counting = false;
+    if (!earlier || !this.positioned || this.tailFrom !== from) return;
+    this.earlierTools = earlier.tools;
+    if (this.handedBack === null) this.handedBack = earlier.handedBack;
+  }
+
   refresh(deep = true) {
+    this.refreshedAt = Date.now();
     try {
       const stamp = fs.statSync(path.join(this.dir, `agent-${this.id}.meta.json`)).mtimeMs;
       if (stamp !== this.metaStamp) {
@@ -94,9 +237,13 @@ class AgentTracker {
     } catch (_) {}
     try { this.changedAt = fs.statSync(this.file).mtimeMs; } catch (_) { return; }
     if (!deep && this.finished && !this.offset) return;
+    if (!this.positioned) {
+      try { this.skipToTail(); } catch (_) { return; }
+    }
     const read = readAppended(this, this.file);
     if (!read) return;
     if (read.restart) { this.clear(); this.refresh(deep); return; }
+    this.countEarlierTools();
     for (const line of read.lines) {
       if (!ENTRY_TYPES.test(line)) continue;
       let entry;
@@ -109,12 +256,12 @@ class AgentTracker {
       }
       const blocks = Array.isArray(entry.message?.content) ? entry.message.content : [];
       if (entry.type === "user") {
-        if (typeof entry.message?.content === "string" && !entry.isMeta) this.handedBack = false;
+        if (isPrompt(entry)) this.handedBack = false;
         continue;
       }
       for (const block of blocks) {
-        if (block?.type === "tool_use" && HANDBACK_TOOLS.has(block.name)) this.handedBack = true;
-        else if (block?.type === "tool_use") this.tools++;
+        if (isHandback(block)) this.handedBack = true;
+        else if (isToolCall(block)) this.recentTools++;
         const action = actionOf(block);
         if (action) this.action = action;
       }
@@ -133,7 +280,7 @@ class AgentTracker {
 
   facts() {
     const facts = [];
-    if (this.offset) facts.push(`${this.tools} ${this.tools === 1 ? "tool" : "tools"}`);
+    if (this.offset && this.tools !== null) facts.push(`${this.tools} ${this.tools === 1 ? "tool" : "tools"}`);
     const time = this.elapsed();
     if (time) facts.push(time);
     if (this.stalled) facts.push("stopped");
@@ -387,7 +534,7 @@ module.exports = (ReaderView, { setIcon, VIEW_AGENT }) => {
       const tracker = this.tracker;
       let text = "";
       if (tracker) {
-        const tools = `${tracker.tools} tool ${tracker.tools === 1 ? "call" : "calls"}`;
+        const tools = tracker.tools === null ? "" : `${tracker.tools} tool ${tracker.tools === 1 ? "call" : "calls"}`;
         const time = tracker.elapsed();
         text = [tracker.running ? "Working" : tracker.stalled ? "Stopped" : "Finished", tools, time].filter(Boolean).join(" · ");
       }

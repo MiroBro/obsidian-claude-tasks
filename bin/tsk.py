@@ -331,20 +331,44 @@ def session_exists(sid):
     return any((Path.home() / ".claude/projects").glob(f"*/{sid}.jsonl"))
 
 
+EXCHANGE_LINE = re.compile(rb'"type":\s*"(?:user|assistant|queued_command)"')
+READ_BACK_BYTES = 4 * 1024 * 1024
+
+
+def lines_from_end(path):
+    with open(path, "rb") as f:
+        position = f.seek(0, os.SEEK_END)
+        pieces = []
+        while position > 0:
+            size = min(READ_BACK_BYTES, position)
+            position -= size
+            f.seek(position)
+            first, *rest = f.read(size).split(b"\n")
+            if rest:
+                yield b"".join([rest.pop(), *reversed(pieces)])
+                yield from reversed(rest)
+                pieces = []
+            pieces.append(first)
+        yield b"".join(reversed(pieces))
+
+
 def last_exchange(sid):
     """(last prompt you typed, Claude's final answer to it) from the session transcript, or None."""
     files = list((Path.home() / ".claude/projects").glob(f"*/{sid}.jsonl"))
     if not files:
         return None
-    turns = []  # [prompt, last answer text]
-    for line in read_text(files[0]).splitlines():
+    answer = None
+    for line in lines_from_end(files[0]):
+        if not EXCHANGE_LINE.search(line):
+            continue
         try:
-            e = json.loads(line)
+            e = json.loads(line.decode("utf-8", "replace"))
         except ValueError:
             continue
         att = e.get("attachment") if e.get("type") == "attachment" else None
         if isinstance(att, dict) and att.get("type") == "queued_command" and isinstance(att.get("prompt"), str):
-            turns.append([att["prompt"].strip(), None])  # a message typed while Claude was still answering
+            if answer:
+                return att["prompt"].strip(), answer
             continue
         if e.get("isSidechain") or e.get("isMeta") or e.get("type") not in ("user", "assistant"):
             continue
@@ -359,13 +383,10 @@ def last_exchange(sid):
         if not text:
             continue
         if e["type"] == "user":
-            if not text.startswith("<"):  # skip slash-command output, reminders, notifications
-                turns.append([text, None])
-        elif turns:
-            turns[-1][1] = text
-    for prompt, answer in reversed(turns):
-        if answer:
-            return prompt, answer
+            if answer and not text.startswith("<"):  # skip slash-command output, reminders, notifications
+                return text, answer
+        elif not answer:
+            answer = text
     return None
 
 
